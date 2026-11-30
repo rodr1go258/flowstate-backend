@@ -24,7 +24,7 @@ Crea `apps/web/.env.local`:
 
 ```bash
 # apps/web/.env.local
-NEXT_PUBLIC_API_URL=http://localhost:8080
+NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1
 ```
 
 > **Nota:** Cambiaremos esto después cuando tengas URL del backend en producción.

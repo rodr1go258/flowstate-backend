@@ -53,7 +53,7 @@ OPENROUTER_MODEL=openai/gpt-4o-mini
 ### 1.2 Frontend (apps/web/.env.local)
 
 ```bash
-NEXT_PUBLIC_API_URL=https://api.tudominio.com
+NEXT_PUBLIC_API_URL=https://api.tudominio.com/api/v1
 ```
 
 ---
@@ -134,7 +134,7 @@ Cuando tengas URLs finales:
 
 2. En el frontend, actualiza `.env.local`:
    ```
-   NEXT_PUBLIC_API_URL=https://tu-backend.onrender.com
+   NEXT_PUBLIC_API_URL=https://tu-backend.onrender.com/api/v1
    ```
 
 3. Si usas OAuth Google, agrega en Google Cloud Console:
@@ -207,7 +207,7 @@ if cfg.Env == "production" {
 
 ```bash
 # 1. Backend health check
-curl https://tu-backend.onrender.com/health
+curl https://tu-backend.onrender.com/healthz
 
 # 2. Frontend disponible
 curl https://flowstate-web.vercel.app

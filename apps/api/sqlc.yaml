@@ -3,7 +3,7 @@ sql:
   - engine: "postgresql"
     queries: "queries/"
     database:
-      uri: "postgresql://postgres:e63f30bd357ae78ea06006ee38559847@dvx68abh.us-east.database.insforge.app:5432/insforge?sslmode=require"
+      uri: "${DATABASE_URL}"
     gen:
       go:
         package: "db"

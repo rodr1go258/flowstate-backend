@@ -18,3 +18,9 @@ android/
 .roo
 .trae
 .windsurf
+
+# Local secrets
+.env
+.env.local
+.env*.local
+.next

@@ -28,7 +28,7 @@ OPENROUTER_API_KEY=sk-tu_clave
 ### 1.3 Para el frontend
 ```bash
 # Crear apps/web/.env.local
-echo "NEXT_PUBLIC_API_URL=https://tu-backend-url.onrender.com" > apps/web/.env.local
+echo "NEXT_PUBLIC_API_URL=https://tu-backend-url.onrender.com/api/v1" > apps/web/.env.local
 ```
 
 ---
@@ -90,7 +90,7 @@ CORS_ORIGINS=https://flowstate-web.vercel.app
 ### Frontend API URL
 Si cambió la URL del backend, actualiza en Vercel:
 ```
-NEXT_PUBLIC_API_URL=https://tu-url-real.onrender.com
+NEXT_PUBLIC_API_URL=https://tu-url-real.onrender.com/api/v1
 ```
 
 ---
@@ -99,7 +99,7 @@ NEXT_PUBLIC_API_URL=https://tu-url-real.onrender.com
 
 ```bash
 # 1. Backend está vivo
-curl https://flowstate-api.onrender.com/health
+curl https://flowstate-api.onrender.com/healthz
 
 # 2. Frontend se cargó
 curl https://flowstate-web.vercel.app
@@ -130,7 +130,7 @@ curl https://flowstate-web.vercel.app
 - [ ] Frontend desplegado en Vercel → obtuviste URL
 - [ ] Migraciones SQL ejecutadas en InsForge
 - [ ] CORS actualizado con dominio de frontend
-- [ ] Prueba de salud (curl /health) funciona
+- [ ] Prueba de salud (curl /healthz) funciona
 - [ ] Frontend carga sin errores de CORS
 
 ---

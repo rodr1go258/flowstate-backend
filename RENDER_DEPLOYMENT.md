@@ -270,7 +270,7 @@ Building...
 Abre en tu navegador (o cURL):
 
 ```bash
-curl https://flowstate-api.onrender.com/health
+curl https://flowstate-api.onrender.com/healthz
 ```
 
 Debería responder algo como:
@@ -373,14 +373,14 @@ Vercel redeploya automáticamente (~1 minuto).
    → Falta la variable o está vacía
    ```
 
-### ⚠️ /health devuelve error 404
+### ⚠️ /healthz devuelve error 404
 
-**Causa:** No hay endpoint /health
+**Causa:** se está probando `/health` (ruta antigua) o el health check de Render apunta a la ruta equivocada.
 
 **Solución:**
-1. Verifica que existe en `apps/api/internal/handler/health.go`
-2. Asegúrate que está registrado en el router
-3. Re-deploy
+1. Usa siempre `/healthz` (está en `apps/api/internal/handler/health.go`, registrado en `routes.go`).
+2. En Render, pon **Health Check Path = `/healthz`**.
+3. Re-deploy.
 
 ### ⚠️ CORS error en frontend
 
@@ -453,7 +453,7 @@ Por defecto, Render redeploya cuando haces `git push main`.
 - [ ] Dockerfile verificado
 - [ ] Todas las variables de entorno agregadas en Render
 - [ ] Deploy completado sin errores
-- [ ] `/health` responde correctamente
+- [ ] `/healthz` responde correctamente
 - [ ] `/swagger/index.html` muestra documentación
 - [ ] URL guardada: `https://flowstate-api.onrender.com`
 - [ ] Vercel configurado con `NEXT_PUBLIC_API_URL`
