@@ -61,6 +61,15 @@ export const useAuth = create<AuthState>((set) => ({
     try {
       const res = await client.login(body);
       if (res.requires_verification) {
+        const sent = await fetch("/api/auth/send-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: body.email }),
+        });
+        if (!sent.ok) {
+          set({ error: "email_send_failed" });
+          return;
+        }
         set({ pendingEmail: body.email, isSignUp: false });
         return;
       }

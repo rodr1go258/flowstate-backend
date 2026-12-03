@@ -2,6 +2,10 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  // El dev server (Turbopack) y las animaciones se saturan con varios workers.
+  workers: 1,
+  retries: 1,
+  timeout: 45_000,
   use: {
     baseURL: "http://localhost:3000",
     headless: true,

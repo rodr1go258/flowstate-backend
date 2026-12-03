@@ -112,7 +112,7 @@ const goal1Id = "goal-papers";
 const goal2Id = "goal-writing";
 const taskId = "task-paper4";
 
-const db: {
+type MockDb = {
   users: InternalUser[];
   teams: Team[];
   teamMembers: TeamMember[];
@@ -122,7 +122,11 @@ const db: {
   tasks: Task[];
   notifications: Notification[];
   activityDates: string[];
-} = {
+};
+
+const STORAGE_KEY = "flowstate_mock_db_v1";
+
+const seedDb: MockDb = {
   users: [
     { id: sofiaId, email: "sofia@flowstate.app", name: "Sofia Chen", handle: "sofia", avatar_url: null, role: "user", password_hash: "mockhash", verified: true, created_at: "2026-06-01T10:00:00Z" },
     { id: "user-marcus", email: "marcus@flowstate.app", name: "Marcus Vega", handle: "marcus", avatar_url: null, role: "mentor", password_hash: "mockhash", verified: true, created_at: "2026-06-02T10:00:00Z" },
@@ -195,6 +199,42 @@ const db: {
     daysAgo(5), daysAgo(4), daysAgo(3), daysAgo(2), daysAgo(1), todayStr(),
   ],
 };
+
+function loadDb(): MockDb | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const data = parsed?.db ?? parsed;
+    const keys: Array<keyof MockDb> = [
+      "users",
+      "teams",
+      "teamMembers",
+      "notes",
+      "noteLinks",
+      "goals",
+      "tasks",
+      "notifications",
+      "activityDates",
+    ];
+    if (!keys.every((k) => Array.isArray(data?.[k]))) return null;
+    return data as MockDb;
+  } catch {
+    return null;
+  }
+}
+
+const db: MockDb = (typeof window !== "undefined" ? loadDb() : null) ?? seedDb;
+
+/** Persiste el estado mock en localStorage para que sobreviva recargas. */
+export function saveDb() {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, db }));
+  } catch {
+    // almacenamiento lleno o no disponible: seguimos en memoria
+  }
+}
 
 export function seedDone() {
   return db.users.length > 0;

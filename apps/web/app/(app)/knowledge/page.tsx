@@ -374,7 +374,7 @@ export default function KnowledgePage() {
       {/* 3-pane layout */}
       <div className="flex-1 flex gap-3 px-4 pb-4 min-h-0">
         {/* Left: Note list (file explorer) */}
-        <div className="w-52 shrink-0 glass-card rounded-xl flex flex-col overflow-hidden">
+        <div className="hidden md:flex w-52 shrink-0 glass-card rounded-xl flex-col overflow-hidden">
           <div className="px-3 py-2 border-b border-white/5">
             <span className="font-mono text-[10px] uppercase tracking-wider text-overlay1">
               {filteredNotes.length} archivos
@@ -451,6 +451,7 @@ export default function KnowledgePage() {
                 <input
                   type="text"
                   value={editTitle}
+                  aria-label="título de la nota"
                   onChange={(e) => { setEditTitle(e.target.value); setDirty(true); }}
                   className="w-full bg-transparent border-0 border-b border-overlay1/40 pb-2 mb-3 text-2xl font-bold text-foreground focus:border-mauve focus:outline-none transition-colors"
                 />
@@ -506,7 +507,7 @@ export default function KnowledgePage() {
         </div>
 
         {/* Right: Graph */}
-        <div className="w-[350px] shrink-0 glass-card rounded-xl overflow-hidden relative">
+        <div className="hidden lg:block w-[350px] shrink-0 glass-card rounded-xl overflow-hidden relative">
           {graph && graph.nodes.length > 0 && (
             <div className="absolute top-2 left-2 z-10 flex gap-1.5 font-mono text-[9px]">
               {[
