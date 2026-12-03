@@ -22,6 +22,8 @@ type Config struct {
 	GmailUser        string
 	GmailAppPassword string
 	AuthEmailFrom    string
+	AuthEmailURL     string
+	AuthEmailSecret  string
 }
 
 func Load() (*Config, error) {
@@ -49,6 +51,8 @@ func Load() (*Config, error) {
 		GmailUser:        os.Getenv("GMAIL_USER"),
 		GmailAppPassword: os.Getenv("GMAIL_APP_PASSWORD"),
 		AuthEmailFrom:    os.Getenv("AUTH_EMAIL_FROM"),
+		AuthEmailURL:     os.Getenv("AUTH_EMAIL_URL"),
+		AuthEmailSecret:  os.Getenv("AUTH_EMAIL_SECRET"),
 	}
 
 	if cfg.DatabaseURL == "" {

@@ -1,15 +1,59 @@
 package mailer
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
+	"net/http"
 	"net/smtp"
 	"strings"
+	"time"
 )
 
 type Mailer interface {
 	SendVerificationCode(to, code string) error
+}
+
+// HTTPMailer delegates delivery to an HTTPS endpoint. Some hosts block
+// outbound SMTP, so the API sends the code to the web app, which delivers it.
+type HTTPMailer struct {
+	url    string
+	secret string
+	client *http.Client
+}
+
+func NewHTTPMailer(url, secret string) *HTTPMailer {
+	return &HTTPMailer{
+		url:    url,
+		secret: secret,
+		client: &http.Client{Timeout: 30 * time.Second},
+	}
+}
+
+func (m *HTTPMailer) SendVerificationCode(to, code string) error {
+	if m == nil || m.url == "" || m.secret == "" {
+		return errors.New("http mailer not configured")
+	}
+
+	payload, err := json.Marshal(map[string]string{"email": to, "code": code, "secret": m.secret})
+	if err != nil {
+		return err
+	}
+
+	resp, err := m.client.Post(m.url, "application/json", bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("email delivery failed: status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	return nil
 }
 
 type SMTPSender struct {

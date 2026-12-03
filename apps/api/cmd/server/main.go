@@ -51,7 +51,12 @@ func main() {
 
 	userRepo := repository.NewUserRepository(queries)
 	verificationRepo := repository.NewVerificationRepository(pool)
-	mailSender := mailer.NewSMTPSender(cfg.GmailUser, cfg.GmailAppPassword, cfg.AuthEmailFrom)
+	var mailSender mailer.Mailer
+	if cfg.AuthEmailURL != "" && cfg.AuthEmailSecret != "" {
+		mailSender = mailer.NewHTTPMailer(cfg.AuthEmailURL, cfg.AuthEmailSecret)
+	} else {
+		mailSender = mailer.NewSMTPSender(cfg.GmailUser, cfg.GmailAppPassword, cfg.AuthEmailFrom)
+	}
 	teamRepo := repository.NewTeamRepository(queries)
 	noteRepo := repository.NewNoteRepository(queries)
 	goalRepo := repository.NewGoalRepository(queries)
