@@ -59,10 +59,6 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		internalError(c)
 		return
 	}
-	if resp.RequiresVerification {
-		requireVerification(c)
-		return
-	}
 	ok(c, resp)
 }
 
