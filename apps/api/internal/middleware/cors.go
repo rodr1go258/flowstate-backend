@@ -14,7 +14,6 @@ func CORS(origins []string) gin.HandlerFunc {
 			allowed[origin] = struct{}{}
 		}
 	}
-
 	return func(c *gin.Context) {
 		origin := c.Request.Header.Get("Origin")
 		if _, ok := allowed[origin]; ok {
