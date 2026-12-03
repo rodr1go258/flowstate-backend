@@ -1,0 +1,12 @@
+{
+  "name": "flowstate-scripts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root-level deployment and migration scripts for FlowState",
+  "scripts": {
+    "migrate": "node scripts/migrate.js"
+  },
+  "devDependencies": {
+    "pg": "^8.16.3"
+  }
+}

@@ -1,4 +1,7 @@
 
+# Dependencies
+node_modules/
+
 # Build artifacts
 *.apk
 *.aab
