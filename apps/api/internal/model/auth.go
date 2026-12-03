@@ -1,5 +1,7 @@
 package model
 
+import "time"
+
 type LoginRequest struct {
 	Email    string `json:"email" validate:"required,email"`
 	Password string `json:"password" validate:"required,min=8"`
@@ -12,7 +14,16 @@ type RegisterRequest struct {
 }
 
 type VerifyEmailRequest struct {
-	Code string `json:"code" validate:"required,len=6"`
+	Email string `json:"email" validate:"required,email"`
+	Code  string `json:"code" validate:"required,len=6"`
+}
+
+type EmailVerification struct {
+	ID        string
+	UserID    string
+	CodeHash  string
+	ExpiresAt time.Time
+	Attempts  int
 }
 
 type GoogleAuthRequest struct {
@@ -30,7 +41,7 @@ type TokenPair struct {
 }
 
 type AuthResponse struct {
-	User                 *User     `json:"user"`
+	User                 *User      `json:"user"`
 	Tokens               *TokenPair `json:"tokens"`
 	RequiresVerification bool       `json:"requires_verification,omitempty"`
 }

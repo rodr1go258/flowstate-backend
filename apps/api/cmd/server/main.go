@@ -12,6 +12,7 @@ import (
 	dbpkg "flowstate/api/internal/db"
 	"flowstate/api/internal/handler"
 	"flowstate/api/internal/middleware"
+	"flowstate/api/internal/platform/mailer"
 	"flowstate/api/internal/platform/postgres"
 	"flowstate/api/internal/repository"
 	"flowstate/api/internal/service"
@@ -49,6 +50,8 @@ func main() {
 	queries := dbpkg.New(pool)
 
 	userRepo := repository.NewUserRepository(queries)
+	verificationRepo := repository.NewVerificationRepository(pool)
+	mailSender := mailer.NewSMTPSender(cfg.GmailUser, cfg.GmailAppPassword, cfg.AuthEmailFrom)
 	teamRepo := repository.NewTeamRepository(queries)
 	noteRepo := repository.NewNoteRepository(queries)
 	goalRepo := repository.NewGoalRepository(queries)
@@ -56,7 +59,7 @@ func main() {
 	notifRepo := repository.NewNotificationRepository(queries)
 	graphRepo := repository.NewGraphRepository(pool)
 
-	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret, cfg.AccessTTL, cfg.RefreshTTL, cfg.GoogleClientID)
+	authSvc := service.NewAuthService(userRepo, verificationRepo, mailSender, cfg.JWTSecret, cfg.AccessTTL, cfg.RefreshTTL, cfg.GoogleClientID)
 	noteSvc := service.NewNoteService(noteRepo, teamRepo)
 	teamSvc := service.NewTeamService(teamRepo)
 	goalSvc := service.NewGoalService(goalRepo)

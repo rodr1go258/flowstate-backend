@@ -68,22 +68,22 @@ export const realClient: ApiClient = {
 
   login: async (b) => {
     const data = await request<AuthResponse>("/auth/login", { method: "POST", body: JSON.stringify(b) });
-    persist(data.tokens);
+    if (data.tokens) persist(data.tokens);
     return data;
   },
   register: async (b) => {
     const data = await request<AuthResponse>("/auth/register", { method: "POST", body: JSON.stringify(b) });
-    persist(data.tokens);
+    if (data.tokens) persist(data.tokens);
     return data;
   },
   googleAuth: async (b) => {
     const data = await request<AuthResponse>("/auth/google", { method: "POST", body: JSON.stringify(b) });
-    persist(data.tokens);
+    if (data.tokens) persist(data.tokens);
     return data;
   },
   verifyEmail: async (b) => {
     const data = await request<AuthResponse>("/auth/verify-email", { method: "POST", body: JSON.stringify(b) });
-    persist(data.tokens);
+    if (data.tokens) persist(data.tokens);
     return data;
   },
   updateProfile: async (_userId, body) => {

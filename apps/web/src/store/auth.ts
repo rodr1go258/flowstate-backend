@@ -61,15 +61,7 @@ export const useAuth = create<AuthState>((set) => ({
     try {
       const res = await client.login(body);
       if (res.requires_verification) {
-        const sent = await fetch("/api/auth/send-code", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: body.email }),
-        });
-        if (!sent.ok) {
-          set({ error: "email_send_failed" });
-          return;
-        }
+        // The API sends the 6-digit code to the registered email.
         set({ pendingEmail: body.email, isSignUp: false });
         return;
       }
@@ -87,15 +79,7 @@ export const useAuth = create<AuthState>((set) => ({
     try {
       const res = await client.register(body);
       if (res.requires_verification) {
-        const sent = await fetch("/api/auth/send-code", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: body.email }),
-        });
-        if (!sent.ok) {
-          set({ error: "email_send_failed" });
-          return;
-        }
+        // The API sends the 6-digit code to the registered email.
         set({ pendingEmail: body.email, isSignUp: true });
         return;
       }
@@ -124,15 +108,6 @@ export const useAuth = create<AuthState>((set) => ({
   verify: async (body) => {
     set({ loading: true, error: null });
     try {
-      const check = await fetch("/api/auth/verify-code", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: body.email, code: body.code }),
-      });
-      if (!check.ok) {
-        set({ error: "invalid_code" });
-        return;
-      }
       const res = await client.verifyEmail(body);
       persist(res.tokens, res.user.id);
       set({ user: res.user, pendingEmail: null, isSignUp: false });

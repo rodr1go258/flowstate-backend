@@ -8,17 +8,20 @@ import (
 )
 
 type Config struct {
-	Port            string
-	DatabaseURL     string
-	JWTSecret       string
-	AccessTTL       time.Duration
-	RefreshTTL      time.Duration
-	GoogleClientID  string
-	OpenRouterKey   string
-	OpenRouterModel string
-	LogLevel        string
-	CORSOrigins     []string
-	Env             string
+	Port             string
+	DatabaseURL      string
+	JWTSecret        string
+	AccessTTL        time.Duration
+	RefreshTTL       time.Duration
+	GoogleClientID   string
+	OpenRouterKey    string
+	OpenRouterModel  string
+	LogLevel         string
+	CORSOrigins      []string
+	Env              string
+	GmailUser        string
+	GmailAppPassword string
+	AuthEmailFrom    string
 }
 
 func Load() (*Config, error) {
@@ -32,17 +35,20 @@ func Load() (*Config, error) {
 	}
 
 	cfg := &Config{
-		Port:            getEnv("PORT", "8080"),
-		DatabaseURL:     os.Getenv("DATABASE_URL"),
-		JWTSecret:       os.Getenv("JWT_SECRET"),
-		AccessTTL:       accessTTL,
-		RefreshTTL:      refreshTTL,
-		GoogleClientID:  os.Getenv("GOOGLE_CLIENT_ID"),
-		OpenRouterKey:   os.Getenv("OPENROUTER_API_KEY"),
-		OpenRouterModel: getEnv("OPENROUTER_MODEL", "openai/gpt-4o-mini"),
-		LogLevel:        getEnv("LOG_LEVEL", "info"),
-		CORSOrigins:     parseOrigins(getEnv("CORS_ORIGINS", "")),
-		Env:             getEnv("ENV", "dev"),
+		Port:             getEnv("PORT", "8080"),
+		DatabaseURL:      os.Getenv("DATABASE_URL"),
+		JWTSecret:        os.Getenv("JWT_SECRET"),
+		AccessTTL:        accessTTL,
+		RefreshTTL:       refreshTTL,
+		GoogleClientID:   os.Getenv("GOOGLE_CLIENT_ID"),
+		OpenRouterKey:    os.Getenv("OPENROUTER_API_KEY"),
+		OpenRouterModel:  getEnv("OPENROUTER_MODEL", "openai/gpt-4o-mini"),
+		LogLevel:         getEnv("LOG_LEVEL", "info"),
+		CORSOrigins:      parseOrigins(getEnv("CORS_ORIGINS", "")),
+		Env:              getEnv("ENV", "dev"),
+		GmailUser:        os.Getenv("GMAIL_USER"),
+		GmailAppPassword: os.Getenv("GMAIL_APP_PASSWORD"),
+		AuthEmailFrom:    os.Getenv("AUTH_EMAIL_FROM"),
 	}
 
 	if cfg.DatabaseURL == "" {

@@ -4,33 +4,52 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"strings"
 	"time"
 
 	"flowstate/api/internal/model"
+	"flowstate/api/internal/platform/mailer"
 	"flowstate/api/internal/repository"
 
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
 
+const (
+	verificationTTL         = 5 * time.Minute
+	maxVerificationAttempts = 5
+)
+
 type AuthService struct {
-	userRepo       repository.UserRepository
-	jwtSecret      string
-	accessTTL      time.Duration
-	refreshTTL     time.Duration
-	googleClientID string
+	userRepo         repository.UserRepository
+	verificationRepo repository.VerificationRepository
+	mailer           mailer.Mailer
+	jwtSecret        string
+	accessTTL        time.Duration
+	refreshTTL       time.Duration
+	googleClientID   string
 }
 
 func NewAuthService(
 	userRepo repository.UserRepository,
+	verificationRepo repository.VerificationRepository,
+	mailer mailer.Mailer,
 	jwtSecret string,
 	accessTTL, refreshTTL time.Duration,
 	googleClientID string,
 ) *AuthService {
-	return &AuthService{userRepo: userRepo, jwtSecret: jwtSecret, accessTTL: accessTTL, refreshTTL: refreshTTL, googleClientID: googleClientID}
+	return &AuthService{
+		userRepo:         userRepo,
+		verificationRepo: verificationRepo,
+		mailer:           mailer,
+		jwtSecret:        jwtSecret,
+		accessTTL:        accessTTL,
+		refreshTTL:       refreshTTL,
+		googleClientID:   googleClientID,
+	}
 }
 
 func (s *AuthService) Register(ctx context.Context, req model.RegisterRequest) (*model.AuthResponse, error) {
@@ -52,20 +71,15 @@ func (s *AuthService) Register(ctx context.Context, req model.RegisterRequest) (
 		return nil, fmt.Errorf("create user: %w", err)
 	}
 
-	if err := s.userRepo.MarkVerified(ctx, user.ID); err != nil {
-		return nil, fmt.Errorf("mark verified: %w", err)
-	}
-	user.Verified = true
-
-	tokens, err := s.issueTokens(user.ID, user.Email)
-	if err != nil {
-		return nil, err
+	if err := s.sendVerificationCode(ctx, user); err != nil {
+		// Keep the database clean so the user can retry registration.
+		_ = s.userRepo.Delete(ctx, user.ID)
+		return nil, fmt.Errorf("send verification code: %w", err)
 	}
 
 	return &model.AuthResponse{
 		User:                 user,
-		Tokens:               tokens,
-		RequiresVerification: false,
+		RequiresVerification: true,
 	}, nil
 }
 
@@ -81,6 +95,9 @@ func (s *AuthService) Login(ctx context.Context, req model.LoginRequest) (*model
 		return nil, model.ErrUnauthorized
 	}
 	if !user.Verified {
+		if err := s.sendVerificationCode(ctx, user); err != nil {
+			return nil, fmt.Errorf("send verification code: %w", err)
+		}
 		return &model.AuthResponse{User: user, RequiresVerification: true}, nil
 	}
 	tokens, err := s.issueTokens(user.ID, user.Email)
@@ -90,7 +107,7 @@ func (s *AuthService) Login(ctx context.Context, req model.LoginRequest) (*model
 	return &model.AuthResponse{User: user, Tokens: tokens}, nil
 }
 
-func (s *AuthService) VerifyEmail(ctx context.Context, userID, code string) (*model.AuthResponse, error) {
+func (s *AuthService) VerifyEmail(ctx context.Context, email, code string) (*model.AuthResponse, error) {
 	if len(code) != 6 {
 		return nil, model.ErrValidation
 	}
@@ -100,18 +117,68 @@ func (s *AuthService) VerifyEmail(ctx context.Context, userID, code string) (*mo
 		}
 	}
 
-	if err := s.userRepo.MarkVerified(ctx, userID); err != nil {
-		return nil, fmt.Errorf("mark verified: %w", err)
-	}
-	user, err := s.userRepo.GetByID(ctx, userID)
+	user, err := s.userRepo.GetByEmail(ctx, email)
 	if err != nil {
+		return nil, model.ErrUnauthorized
+	}
+
+	if user.Verified {
+		tokens, err := s.issueTokens(user.ID, user.Email)
+		if err != nil {
+			return nil, err
+		}
+		return &model.AuthResponse{User: user, Tokens: tokens}, nil
+	}
+
+	pending, err := s.verificationRepo.GetPending(ctx, user.ID)
+	if err != nil {
+		if errors.Is(err, repository.ErrVerificationNotFound) {
+			return nil, model.ErrValidation
+		}
 		return nil, err
 	}
+	if pending.Attempts >= maxVerificationAttempts {
+		return nil, model.ErrValidation
+	}
+	if bcrypt.CompareHashAndPassword([]byte(pending.CodeHash), []byte(code)) != nil {
+		_ = s.verificationRepo.IncrementAttempts(ctx, pending.ID)
+		return nil, model.ErrValidation
+	}
+	if err := s.verificationRepo.Consume(ctx, pending.ID); err != nil {
+		return nil, fmt.Errorf("consume verification: %w", err)
+	}
+	if err := s.userRepo.MarkVerified(ctx, user.ID); err != nil {
+		return nil, fmt.Errorf("mark verified: %w", err)
+	}
+	user.Verified = true
+
 	tokens, err := s.issueTokens(user.ID, user.Email)
 	if err != nil {
 		return nil, err
 	}
 	return &model.AuthResponse{User: user, Tokens: tokens}, nil
+}
+
+func (s *AuthService) sendVerificationCode(ctx context.Context, user *model.User) error {
+	if s.verificationRepo == nil || s.mailer == nil {
+		return errors.New("email verification is not configured")
+	}
+
+	code, err := generateCode()
+	if err != nil {
+		return err
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(code), 10)
+	if err != nil {
+		return err
+	}
+	if err := s.verificationRepo.InvalidatePending(ctx, user.ID); err != nil {
+		return err
+	}
+	if err := s.verificationRepo.Create(ctx, user.ID, string(hash), time.Now().Add(verificationTTL)); err != nil {
+		return err
+	}
+	return s.mailer.SendVerificationCode(user.Email, code)
 }
 
 func (s *AuthService) GoogleAuth(ctx context.Context, req model.GoogleAuthRequest) (*model.AuthResponse, error) {

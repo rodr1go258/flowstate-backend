@@ -91,8 +91,7 @@ func (h *AuthHandler) VerifyEmail(c *gin.Context) {
 		badRequest(c, "invalid body")
 		return
 	}
-	userID := c.Query("user_id")
-	resp, err := h.svc.VerifyEmail(c.Request.Context(), userID, req.Code)
+	resp, err := h.svc.VerifyEmail(c.Request.Context(), req.Email, req.Code)
 	if err == model.ErrValidation {
 		badRequest(c, "invalid code")
 		return
