@@ -9,7 +9,7 @@ import GlareHover from "@/components/GlareHover";
 import DecryptedText from "@/components/DecryptedText";
 import ScrollFloat from "@/components/ScrollFloat";
 
-type MemberData = { id: string; name: string; email: string; role: string };
+type MemberData = { id: string; user_id: string; name: string; email: string; role: string };
 
 export default function TeamPage() {
   const { user } = useAuth();
@@ -153,7 +153,7 @@ export default function TeamPage() {
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-lg bg-mauve/15 border border-mauve/30 flex items-center justify-center font-mono text-base font-bold text-mauve">
-                        {team.name[0].toUpperCase()}
+                        {(team.name?.[0] ?? "?").toUpperCase()}
                       </div>
                       <div>
                         <h3 className="text-base font-semibold text-foreground">{team.name}</h3>
@@ -183,11 +183,11 @@ export default function TeamPage() {
                         {teamMembers.map((m) => (
                           <div key={m.id} className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-surface1/40 transition-colors">
                             <div className="w-8 h-8 rounded-full bg-mauve/15 border border-mauve/30 flex items-center justify-center font-mono text-xs font-semibold text-mauve shrink-0">
-                              {m.name[0].toUpperCase()}
+                              {(m.name?.[0] ?? m.email?.[0] ?? "?").toUpperCase()}
                             </div>
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm text-foreground truncate">{m.name}</p>
-                              <p className="font-mono text-[10px] text-overlay1 truncate">{m.email}</p>
+                              <p className="text-sm text-foreground truncate">{m.name || m.email || m.user_id}</p>
+                              <p className="font-mono text-[10px] text-overlay1 truncate">{m.email || m.user_id}</p>
                             </div>
                             <span className={`shrink-0 font-mono text-[10px] px-2 py-0.5 rounded-full ${
                               m.role === "owner" ? "bg-mauve/15 text-mauve" :

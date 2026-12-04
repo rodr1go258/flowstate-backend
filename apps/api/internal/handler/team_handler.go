@@ -79,7 +79,7 @@ func (h *TeamHandler) InviteMember(c *gin.Context) {
 		badRequest(c, "validation failed")
 		return
 	}
-	member, err := h.svc.AddMember(c.Request.Context(), c.Param("id"), req.Email, req.Role)
+	member, err := h.svc.InviteByEmail(c.Request.Context(), c.Param("id"), req.Email, req.Role)
 	if err == model.ErrNotFound {
 		notFound(c)
 		return

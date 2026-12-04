@@ -66,7 +66,7 @@ func main() {
 
 	authSvc := service.NewAuthService(userRepo, verificationRepo, mailSender, cfg.JWTSecret, cfg.AccessTTL, cfg.RefreshTTL, cfg.GoogleClientID)
 	noteSvc := service.NewNoteService(noteRepo, teamRepo)
-	teamSvc := service.NewTeamService(teamRepo)
+	teamSvc := service.NewTeamService(teamRepo, userRepo)
 	goalSvc := service.NewGoalService(goalRepo)
 	taskSvc := service.NewTaskService(taskRepo)
 	notifSvc := service.NewNotificationService(notifRepo)
