@@ -61,6 +61,10 @@ func (s *TeamService) AddMember(ctx context.Context, teamID, userID, role string
 	if err != nil {
 		return nil, fmt.Errorf("add member: %w", err)
 	}
+	if user, err := s.users.GetByID(ctx, userID); err == nil {
+		member.Name = user.Name
+		member.Email = user.Email
+	}
 	return member, nil
 }
 

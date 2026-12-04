@@ -457,8 +457,8 @@ func (q *Queries) ShareNoteToTeam(ctx context.Context, arg *ShareNoteToTeamParam
 
 const updateNote = `-- name: UpdateNote :one
 UPDATE notes
-SET title = COALESCE($2, title),
-    content = COALESCE($3, content),
+SET title = COALESCE(NULLIF($2, ''), title),
+    content = COALESCE(NULLIF($3, ''), content),
     tags = COALESCE($4, tags),
     is_public = COALESCE($5, is_public),
     shared_with = COALESCE($6, shared_with),

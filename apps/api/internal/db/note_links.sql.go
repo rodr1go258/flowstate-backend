@@ -19,7 +19,7 @@ func (q *Queries) DeleteNoteLinks(ctx context.Context, dollar_1 string) error {
 }
 
 const getBacklinks = `-- name: GetBacklinks :many
-SELECT nl.id, nl.source_note_id, nl.target_note_id, nl.target_title, n.title AS source_title
+SELECT nl.id, nl.source_note_id, COALESCE(nl.target_note_id::text, '') AS target_note_id, nl.target_title, n.title AS source_title
 FROM note_links nl
 JOIN notes n ON n.id = nl.source_note_id
 WHERE nl.target_note_id = $1
@@ -60,7 +60,7 @@ func (q *Queries) GetBacklinks(ctx context.Context, dollar_1 string) ([]*GetBack
 }
 
 const getNoteLinks = `-- name: GetNoteLinks :many
-SELECT id, source_note_id, target_note_id, target_title
+SELECT id, source_note_id, COALESCE(target_note_id::text, '') AS target_note_id, target_title
 FROM note_links WHERE source_note_id = $1
 `
 
@@ -97,7 +97,7 @@ func (q *Queries) GetNoteLinks(ctx context.Context, dollar_1 string) ([]*GetNote
 }
 
 const getUnresolvedLinks = `-- name: GetUnresolvedLinks :many
-SELECT id, source_note_id, target_note_id, target_title
+SELECT id, source_note_id, COALESCE(target_note_id::text, '') AS target_note_id, target_title
 FROM note_links WHERE target_note_id IS NULL
 `
 

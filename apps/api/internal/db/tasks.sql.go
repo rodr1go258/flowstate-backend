@@ -234,9 +234,9 @@ func (q *Queries) ListUserTasksByStatus(ctx context.Context, arg *ListUserTasksB
 
 const updateTask = `-- name: UpdateTask :one
 UPDATE tasks
-SET title = COALESCE($2, title),
-    status = COALESCE($3, status),
-    goal_id = COALESCE($4, goal_id),
+SET title = COALESCE(NULLIF($2, ''), title),
+    status = COALESCE(NULLIF($3, ''), status),
+    goal_id = COALESCE(NULLIF($4, '')::uuid, goal_id),
     due_date = COALESCE(NULLIF($5, '')::date, due_date)
 WHERE id = $1
 RETURNING id, title, status, user_id, COALESCE(goal_id::text, '') AS goal_id, COALESCE(to_char(due_date, 'YYYY-MM-DD'), '') AS due_date, created_at
