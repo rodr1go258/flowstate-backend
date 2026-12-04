@@ -20,7 +20,8 @@
 const API_URL = (process.env.API_URL || "http://localhost:8080").replace(/\/$/, "");
 const EMAIL = process.env.SMOKE_EMAIL || "rodrigozeballos521+fs1203f@gmail.com";
 const PASSWORD = process.env.SMOKE_PASSWORD || "Flowstate2026!";
-const INVITE_EMAIL = process.env.SMOKE_INVITE_EMAIL ?? "rodrigozeballos521+fs1203e@gmail.com";
+const INVITE_EMAIL = (process.env.SMOKE_INVITE_EMAIL ?? "rodrigozeballos521+fs1203e@gmail.com").trim();
+const SKIP_INVITE = process.env.SMOKE_SKIP_INVITE === "1" || INVITE_EMAIL === "";
 
 const results = [];
 let token = "";
@@ -191,7 +192,9 @@ async function main() {
     assert("list team members returns 200", status === 200, `status=${status}`);
     assert("owner is present with name and email", Boolean(owner?.email && owner?.name), JSON.stringify(owner));
   }
-  if (INVITE_EMAIL) {
+  if (SKIP_INVITE) {
+    pass("team invite skipped", "SMOKE_SKIP_INVITE is set");
+  } else {
     const { status, data } = await request("POST", `/api/v1/teams/${teamId}/members`, {
       body: { email: INVITE_EMAIL, role: "member" },
     });
@@ -202,8 +205,6 @@ async function main() {
       "invited member appears in team list",
       Array.isArray(members.data) && members.data.some((m) => m.email === INVITE_EMAIL),
     );
-  } else {
-    pass("team invite skipped", "SMOKE_INVITE_EMAIL is empty");
   }
 
   // ---- Goals + progress ---------------------------------------------------
