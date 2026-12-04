@@ -18,9 +18,24 @@ export function SidePanel() {
 
   useEffect(() => {
     if (!user) return;
-    client.listNotes(user.id).then((n) => setRecentNotes(n.slice(0, 6)));
-    client.listGoals(user.id).then(setGoals);
-  }, [user]);
+    let active = true;
+    const load = () => {
+      client
+        .listNotes(user.id)
+        .then((n) => { if (active) setRecentNotes(n.slice(0, 6)); })
+        .catch(() => { if (active) setRecentNotes([]); });
+      client
+        .listGoals(user.id)
+        .then((g) => { if (active) setGoals(g); })
+        .catch(() => { if (active) setGoals([]); });
+    };
+    load();
+    window.addEventListener("flowstate:notes-changed", load);
+    return () => {
+      active = false;
+      window.removeEventListener("flowstate:notes-changed", load);
+    };
+  }, [user, pathname]);
 
   if (!open) return null;
 

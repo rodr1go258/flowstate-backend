@@ -179,6 +179,7 @@ export default function KnowledgePage() {
   const createNote = useCallback(async () => {
     if (!user) return;
     const note = await client.createNote(user.id, { title: "Nota sin título", content: "" });
+    window.dispatchEvent(new Event("flowstate:notes-changed"));
     setNotes((prev) => [note, ...prev]);
     if (graph) {
       setGraph({
@@ -199,6 +200,7 @@ export default function KnowledgePage() {
     setSaving(true);
     const tags = editTags.split(",").map((t) => t.trim()).filter(Boolean);
     const updated = await client.updateNote(selectedNote.id, { title: editTitle, content: editContent, tags });
+    window.dispatchEvent(new Event("flowstate:notes-changed"));
     setSelectedNote(updated);
     setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
     // Re-fetch graph so wikilink edges sync after save
@@ -212,6 +214,7 @@ export default function KnowledgePage() {
     if (!selectedNote) return;
     if (!confirm(`¿Eliminar "${selectedNote.title}"?`)) return;
     await client.deleteNote(selectedNote.id);
+    window.dispatchEvent(new Event("flowstate:notes-changed"));
     setNotes((prev) => prev.filter((n) => n.id !== selectedNote.id));
     if (graph) {
       setGraph({
