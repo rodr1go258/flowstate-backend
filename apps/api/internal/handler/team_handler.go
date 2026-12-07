@@ -79,20 +79,63 @@ func (h *TeamHandler) InviteMember(c *gin.Context) {
 		badRequest(c, "validation failed")
 		return
 	}
-	member, err := h.svc.InviteByEmail(c.Request.Context(), c.Param("id"), req.Email, req.Role)
+	invitation, err := h.svc.InviteByEmail(c.Request.Context(), c.Param("id"), middleware.GetUserID(c), req.Email, req.Role)
 	if err == model.ErrNotFound {
 		notFound(c)
+		return
+	}
+	if err == model.ErrForbidden {
+		forbidden(c)
 		return
 	}
 	if err == model.ErrValidation {
 		badRequest(c, "invalid role")
 		return
 	}
+	if err == model.ErrConflict {
+		conflict(c)
+		return
+	}
 	if err != nil {
 		internalError(c)
 		return
 	}
-	created(c, member)
+	created(c, invitation)
+}
+
+func (h *TeamHandler) RespondInvitation(c *gin.Context) {
+	var req model.InvitationResponse
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, "invalid body")
+		return
+	}
+	switch h.svc.RespondInvitation(c.Request.Context(), c.Param("id"), middleware.GetUserID(c), req.Decision) {
+	case nil:
+		noContent(c)
+	case model.ErrValidation:
+		badRequest(c, "invalid invitation or decision")
+	case model.ErrNotFound:
+		notFound(c)
+	case model.ErrConflict:
+		conflict(c)
+	default:
+		internalError(c)
+	}
+}
+
+func (h *TeamHandler) JoinCode(c *gin.Context) {
+	token, err := h.svc.JoinCode(c.Request.Context(), c.Param("id"), middleware.GetUserID(c))
+	switch err {
+	case nil:
+		c.Header("Cache-Control", "no-store")
+		ok(c, gin.H{"token": token})
+	case model.ErrForbidden:
+		forbidden(c)
+	case model.ErrNotFound:
+		notFound(c)
+	default:
+		internalError(c)
+	}
 }
 
 func (h *TeamHandler) Join(c *gin.Context) {
@@ -110,7 +153,11 @@ func (h *TeamHandler) Join(c *gin.Context) {
 		unauthorized(c)
 		return
 	}
-	member, err := h.svc.AddMember(c.Request.Context(), c.Param("id"), userID, "member")
+	member, err := h.svc.Join(c.Request.Context(), c.Param("id"), userID, req.Token)
+	if err == model.ErrForbidden {
+		forbidden(c)
+		return
+	}
 	if err == model.ErrNotFound {
 		notFound(c)
 		return

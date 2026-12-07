@@ -4,6 +4,9 @@ import (
 	"context"
 	db "flowstate/api/internal/db"
 	"flowstate/api/internal/model"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type TaskRepository interface {
@@ -16,9 +19,14 @@ type TaskRepository interface {
 	Delete(ctx context.Context, id string) error
 }
 
-func NewTaskRepository(q *db.Queries) TaskRepository { return &taskRepo{q: q} }
+func NewTaskRepository(q *db.Queries, pool *pgxpool.Pool) TaskRepository {
+	return &taskRepo{q: q, pool: pool}
+}
 
-type taskRepo struct{ q *db.Queries }
+type taskRepo struct {
+	q    *db.Queries
+	pool *pgxpool.Pool
+}
 
 func (r *taskRepo) Create(ctx context.Context, userID, title, status string, goalID, dueDate *string) (*model.Task, error) {
 	goalCol := ""
@@ -150,13 +158,38 @@ func (r *taskRepo) Update(ctx context.Context, id string, title, status *string,
 	if dueDate != nil {
 		dueDateCol = *dueDate
 	}
-	row, err := r.q.UpdateTask(ctx, &db.UpdateTaskParams{
+	params := &db.UpdateTaskParams{
 		Column1: id,
 		Column2: titleCol,
 		Column3: statusCol,
 		Column4: goalCol,
 		Column5: dueDateCol,
-	})
+	}
+	var row *db.UpdateTaskRow
+	var err error
+	if statusCol == "done" {
+		err = pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+			var previousStatus string
+			if err := tx.QueryRow(ctx, "SELECT status FROM tasks WHERE id = $1 FOR UPDATE", id).Scan(&previousStatus); err != nil {
+				return err
+			}
+			queries := r.q.WithTx(tx)
+			updated, err := queries.UpdateTask(ctx, params)
+			if err != nil {
+				return err
+			}
+			row = updated
+			if previousStatus == "done" {
+				return nil
+			}
+			_, err = queries.CreateNotification(ctx, &db.CreateNotificationParams{
+				Column1: row.UserID, Column2: "task", Column3: "Tarea completada", Column4: row.Title,
+			})
+			return err
+		})
+	} else {
+		row, err = r.q.UpdateTask(ctx, params)
+	}
 	if err != nil {
 		return nil, err
 	}

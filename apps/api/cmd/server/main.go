@@ -46,6 +46,9 @@ func main() {
 		logger.Fatal("database connection failed", zap.Error(err))
 	}
 	defer pool.Close()
+	if err := postgres.EnsureTeamInvitations(ctx, pool); err != nil {
+		logger.Fatal("team invitation migration failed", zap.Error(err))
+	}
 
 	queries := dbpkg.New(pool)
 
@@ -57,16 +60,16 @@ func main() {
 	} else {
 		mailSender = mailer.NewSMTPSender(cfg.GmailUser, cfg.GmailAppPassword, cfg.AuthEmailFrom)
 	}
-	teamRepo := repository.NewTeamRepository(queries)
+	teamRepo := repository.NewTeamRepository(queries, pool)
 	noteRepo := repository.NewNoteRepository(queries)
 	goalRepo := repository.NewGoalRepository(queries)
-	taskRepo := repository.NewTaskRepository(queries)
-	notifRepo := repository.NewNotificationRepository(queries)
+	taskRepo := repository.NewTaskRepository(queries, pool)
+	notifRepo := repository.NewNotificationRepository(queries, pool)
 	graphRepo := repository.NewGraphRepository(pool)
 
 	authSvc := service.NewAuthService(userRepo, verificationRepo, mailSender, cfg.JWTSecret, cfg.AccessTTL, cfg.RefreshTTL, cfg.GoogleClientID)
 	noteSvc := service.NewNoteService(noteRepo, teamRepo)
-	teamSvc := service.NewTeamService(teamRepo, userRepo)
+	teamSvc := service.NewTeamService(teamRepo, userRepo, cfg.JWTSecret)
 	goalSvc := service.NewGoalService(goalRepo)
 	taskSvc := service.NewTaskService(taskRepo)
 	notifSvc := service.NewNotificationService(notifRepo)

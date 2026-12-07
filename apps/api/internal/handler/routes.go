@@ -65,6 +65,7 @@ func RegisterRoutes(
 		authd.GET("/teams/:id", teamH.Get)
 		authd.GET("/teams/:id/members", teamH.ListMembers)
 		authd.POST("/teams/:id/members", teamH.InviteMember)
+		authd.GET("/teams/:id/join-code", teamH.JoinCode)
 		authd.POST("/teams/:id/join", teamH.Join)
 
 		authd.GET("/goals", goalH.List)
@@ -83,6 +84,7 @@ func RegisterRoutes(
 
 		authd.GET("/notifications", notifH.List)
 		authd.PATCH("/notifications", notifH.MarkRead)
+		authd.PATCH("/notifications/:id/invitation", teamH.RespondInvitation)
 
 		authd.GET("/users/:id", userH.Get)
 		authd.PATCH("/users/me/profile", userH.UpdateProfile)
