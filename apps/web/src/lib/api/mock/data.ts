@@ -75,7 +75,18 @@ export interface GraphData {
   edges: Array<{ source: string; target: string; label?: string }>;
 }
 
+export type InvitationDecision = "accepted" | "rejected";
+
+export interface TeamInvitation {
+  id: string;
+  team_id: string;
+  user_id: string;
+  role: "member" | "mentor";
+  status: "pending" | InvitationDecision | "joined_by_code";
+}
+
 export interface Notification {
+  invitation?: TeamInvitation;
   id: string;
   type: string;
   title: string;
@@ -120,7 +131,7 @@ type MockDb = {
   noteLinks: NoteLink[];
   goals: Goal[];
   tasks: Task[];
-  notifications: Notification[];
+  notifications: (Notification & { user_id?: string })[];
   activityDates: string[];
 };
 
@@ -193,7 +204,7 @@ const seedDb: MockDb = {
     { id: "task-3", title: "Revisar paper #1", status: "done", user_id: sofiaId, goal_id: goal1Id, due_date: null, created_at: "2026-05-30T10:00:00Z" },
   ],
   notifications: [
-    { id: "ntf-1", type: "system", title: "Bienvenida", body: "Flow-state está listo para usar.", read: false, created_at: "2026-06-01T10:00:00Z" },
+    { id: "ntf-1", user_id: sofiaId, type: "system", title: "Bienvenida", body: "Flow-state está listo para usar.", read: false, created_at: "2026-06-01T10:00:00Z" },
   ],
   activityDates: [
     daysAgo(5), daysAgo(4), daysAgo(3), daysAgo(2), daysAgo(1), todayStr(),

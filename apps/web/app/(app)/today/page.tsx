@@ -28,6 +28,7 @@ export default function TodayPage() {
   const toggleTask = async (task: Task) => {
     const newStatus = task.status === "done" ? "todo" : "done";
     const updated = await client.updateTask(task.id, { status: newStatus });
+    if (updated.status === "done") window.dispatchEvent(new Event("flowstate:notifications-changed"));
     setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
     if (user) client.getActivityStats(user.id).then(setStats);
   };

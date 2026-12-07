@@ -9,6 +9,17 @@ import { forceSimulation, forceCenter, forceLink, forceManyBody, forceCollide } 
 import type { SimulationNodeDatum } from "d3-force";
 
 const md = new MarkdownIt({ html: false, linkify: true, typographer: true, breaks: true });
+md.inline.ruler.before("link", "wikilink", (state, silent) => {
+  const match = state.src.slice(state.pos).match(/^\[\[([^\]\r\n]+)\]\]/);
+  if (!match || !match[1].trim()) return false;
+  if (!silent) state.push("wikilink", "", 0).content = match[1].trim();
+  state.pos += match[0].length;
+  return true;
+});
+md.renderer.rules.wikilink = (tokens, index) => {
+  const title = md.utils.escapeHtml(tokens[index].content);
+  return '<button type="button" class="wikilink" data-title="' + title + '">' + title + '</button>';
+};
 
 interface SimNode extends SimulationNodeDatum {
   id: string;
@@ -43,6 +54,9 @@ export default function KnowledgePage() {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [showLinkPicker, setShowLinkPicker] = useState(false);
+  const [linkSearch, setLinkSearch] = useState("");
+  const contentRef = useRef<HTMLTextAreaElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const simRef = useRef<any>(null);
@@ -131,14 +145,7 @@ export default function KnowledgePage() {
       .filter(Boolean) as Array<{ x1: number; y1: number; x2: number; y2: number; key: string }>;
   }, [graph, nodeById]);
 
-  const renderedMarkdown = useMemo(() => {
-    if (!editContent) return "";
-    const html = md.render(editContent);
-    return html.replace(
-      /\[\[([^\]]+)\]\]/g,
-      '<span class="wikilink" data-title="$1" contenteditable="false">[[$1]]</span>',
-    );
-  }, [editContent]);
+  const renderedMarkdown = useMemo(() => md.render(editContent), [editContent]);
 
   const centerOnNode = useCallback((nodeId: string) => {
     const node = simNodes.find((n) => n.id === nodeId);
@@ -156,6 +163,7 @@ export default function KnowledgePage() {
     const note = await client.getNote(id);
     if (note) {
       setSelectedNote(note);
+      setShowLinkPicker(false);
       setEditTitle(note.title);
       setEditContent(note.content);
       setEditTags(note.tags.join(", "));
@@ -168,7 +176,7 @@ export default function KnowledgePage() {
 
   const openNoteByTitle = useCallback(
     async (title: string) => {
-      const found = notes.find((n) => n.title.toLowerCase() === title.toLowerCase());
+      const found = notes.find((n) => n.title.trim().toLowerCase() === title.trim().toLowerCase());
       if (found) {
         await openNote(found.id);
       }
@@ -188,6 +196,7 @@ export default function KnowledgePage() {
       });
     }
     setSelectedNote(note);
+    setShowLinkPicker(false);
     setEditTitle(note.title);
     setEditContent(note.content);
     setEditTags("");
@@ -341,6 +350,30 @@ export default function KnowledgePage() {
 
   if (!user) return null;
 
+  const titleCounts = new Map<string, number>();
+  for (const note of notes) {
+    const key = note.title.trim().toLowerCase();
+    titleCounts.set(key, (titleCounts.get(key) ?? 0) + 1);
+  }
+  const linkOptions = showLinkPicker ? notes.filter((note) => {
+    const title = note.title.trim();
+    return note.id !== selectedNote?.id && title && !/[\[\]\r\n]/.test(title) &&
+      titleCounts.get(title.toLowerCase()) === 1 && title.toLowerCase().includes(linkSearch.trim().toLowerCase());
+  }) : [];
+
+  const insertNoteLink = (title: string) => {
+    const insertion = "[[" + title.trim() + "]]";
+    const start = contentRef.current?.selectionStart ?? editContent.length;
+    const end = contentRef.current?.selectionEnd ?? start;
+    setEditContent(editContent.slice(0, start) + insertion + editContent.slice(end));
+    setDirty(true);
+    setShowLinkPicker(false);
+    requestAnimationFrame(() => {
+      contentRef.current?.focus();
+      contentRef.current?.setSelectionRange(start + insertion.length, start + insertion.length);
+    });
+  };
+
   const filteredNotes = searchQuery
     ? notes.filter((n) =>
         n.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -468,12 +501,40 @@ export default function KnowledgePage() {
                 </div>
 
                 {!preview ? (
-                  <textarea
-                    value={editContent}
-                    onChange={(e) => { setEditContent(e.target.value); setDirty(true); }}
-                    placeholder="escribe markdown aquí... usa [[título]] para enlazar notas"
-                    className="w-full min-h-[400px] bg-transparent border-0 text-sm text-foreground placeholder:text-overlay2 focus:outline-none resize-none font-mono leading-relaxed"
-                  />
+                  <>
+                    <div className="mb-3">
+                      <button type="button" aria-expanded={showLinkPicker} onClick={() => {
+                        setLinkSearch("");
+                        setShowLinkPicker(!showLinkPicker);
+                      }} className="rounded border border-mauve/40 px-2 py-1 text-xs text-mauve hover:bg-mauve/15">
+                        Enlazar nota
+                      </button>
+                      {showLinkPicker && (
+                        <div className="mt-2 rounded border border-border bg-surface1/40 p-2">
+                          <input type="search" autoFocus aria-label="Buscar nota para enlazar"
+                            placeholder="Buscar por título" value={linkSearch} onChange={(event) => setLinkSearch(event.target.value)}
+                            className="glass-input w-full rounded px-2 py-1 text-sm text-foreground" />
+                          <div className="mt-1 max-h-40 overflow-y-auto">
+                            {linkOptions.map((candidate) => (
+                              <button type="button" key={candidate.id} onClick={() => insertNoteLink(candidate.title)}
+                                className="block w-full rounded px-2 py-1 text-left text-sm text-foreground hover:bg-mauve/15">
+                                {candidate.title}
+                              </button>
+                            ))}
+                            {linkOptions.length === 0 && <p className="px-2 py-1 text-xs text-overlay1">No hay notas disponibles con ese título.</p>}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    <textarea
+                      ref={contentRef}
+                      aria-label="Contenido de la nota"
+                      value={editContent}
+                      onChange={(e) => { setEditContent(e.target.value); setDirty(true); }}
+                      placeholder="Escribe el contenido de la nota"
+                      className="w-full min-h-[400px] bg-transparent border-0 text-sm text-foreground placeholder:text-overlay2 focus:outline-none resize-none font-mono leading-relaxed"
+                    />
+                  </>
                 ) : (
                   <div
                     onClick={handlePreviewClick}
@@ -527,7 +588,7 @@ export default function KnowledgePage() {
           {graph && graph.nodes.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center">
               <p className="font-mono text-xs text-overlay2 text-center px-4">
-                // sin nodos —<br />crea notas con [[wikilinks]]
+                El grafo se llena al crear y enlazar notas.
               </p>
             </div>
           )}

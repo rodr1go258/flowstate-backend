@@ -1,5 +1,5 @@
 import type { ApiClient, AuthResponse, LoginBody, RegisterBody, GoogleBody, VerifyBody, NoteCreateBody, NoteUpdateBody, GoalCreateBody, GoalUpdateBody, TaskCreateBody, TaskUpdateBody, TeamCreateBody, InviteBody, ActivityStats } from "./types";
-import type { User, InternalUser, Team, TeamMember, Note, NoteLink, Goal, Task, GraphData, Notification } from "../mock/data";
+import type { User, InternalUser, Team, TeamMember, Note, NoteLink, Goal, Task, GraphData, Notification, TeamInvitation } from "../mock/data";
 
 const TOKEN_KEY = "flowstate_tokens";
 const baseURL = "http://localhost:3000/api/v1";
@@ -105,8 +105,11 @@ export const realClient: ApiClient = {
   getUser: async (id) => {
     return request<User>(`/users/${id}`);
   },
+  getTeamJoinCode: (teamId) => request<{ token: string }>(
+    '/teams/' + encodeURIComponent(teamId) + '/join-code', { cache: "no-store" },
+  ),
   joinTeam: async (teamId, _userId, token) => {
-    return request<TeamMember>(`/teams/${teamId}/join`, { method: "POST", body: JSON.stringify({ token }) });
+    return request<TeamMember>("/teams/" + encodeURIComponent(teamId) + "/join", { method: "POST", body: JSON.stringify({ token }) });
   },
   addExplicitLink: async (noteId, targetTitle) => {
     return request<NoteLink | null>(`/notes/${noteId}/links`, {
@@ -194,7 +197,7 @@ export const realClient: ApiClient = {
     return request<Array<TeamMember & { name: string; email: string }>>(`/teams/${teamId}/members`);
   },
   inviteMember: async (teamId, body) => {
-    return request<TeamMember>(`/teams/${teamId}/members`, { method: "POST", body: JSON.stringify(body) });
+    return request<TeamInvitation>(`/teams/${teamId}/members`, { method: "POST", body: JSON.stringify(body) });
   },
 
   getGraph: async (_userId, teamId) => {
@@ -202,10 +205,14 @@ export const realClient: ApiClient = {
     return request<GraphData>(`/graph${params}`);
   },
 
+  respondInvitation: (id, _userId, decision) => request<void>(
+    "/notifications/" + encodeURIComponent(id) + "/invitation",
+    { method: "PATCH", body: JSON.stringify({ decision }) },
+  ),
   listNotifications: async (_userId) => {
     return request<Notification[]>("/notifications");
   },
-  markNotificationsRead: async (ids) => {
+  markNotificationsRead: async (ids, _userId) => {
     await request<void>("/notifications", { method: "PATCH", body: JSON.stringify({ ids }) });
   },
 

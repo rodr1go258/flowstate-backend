@@ -220,11 +220,37 @@ paths:
               $ref: '#/components/schemas/InviteMemberRequest'
       responses:
         '201':
-          description: Invitation sent
+          description: Pending invitation sent to the recipient's inbox
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TeamMember'
+                $ref: '#/components/schemas/TeamInvitation'
+        '409':
+          description: The user already belongs to the team
+  /teams/{id}/join-code:
+    get:
+      operationId: getTeamJoinCode
+      summary: Create a join code valid for 24 hours (team owner only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Join code
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token:
+                    type: string
+        '403':
+          description: Only the team owner can create a join code
   /teams/{id}/join:
     post:
       operationId: joinTeam
@@ -241,12 +267,14 @@ paths:
             schema:
               $ref: '#/components/schemas/JoinTeamRequest'
       responses:
-        '200':
+        '201':
           description: Joined team
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TeamMember'
+        '403':
+          description: Invalid, expired, or mismatched join code
 
   /notes:
     get:
@@ -593,6 +621,31 @@ paths:
       responses:
         '204':
           description: Marked as read
+  /notifications/{id}/invitation:
+    patch:
+      operationId: respondInvitation
+      summary: Accept or reject your team invitation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [accepted, rejected] }
+      responses:
+        '204':
+          description: Decision saved. Membership is created upon acceptance
+        '404':
+          description: No invitation with this ID belongs to the current user
+        '409':
+          description: The invitation has already been resolved with a different decision
 
 components:
   schemas:
@@ -831,6 +884,15 @@ components:
               target: { type: string }
               label: { type: string }
 
+    TeamInvitation:
+      type: object
+      required: [id, team_id, user_id, role, status]
+      properties:
+        id: { type: string, format: uuid }
+        team_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        role: { type: string, enum: [member, mentor] }
+        status: { type: string, enum: [pending, accepted, rejected, joined_by_code] }
     Notification:
       type: object
       required: [id, type, title, body]
@@ -841,6 +903,7 @@ components:
         body: { type: string }
         read: { type: boolean }
         created_at: { type: string, format: date-time }
+        invitation: { $ref: '#/components/schemas/TeamInvitation' }
     MarkReadRequest:
       type: object
       properties:

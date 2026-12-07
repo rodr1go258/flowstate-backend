@@ -18,7 +18,7 @@ test("crear una nota y conservarla tras recargar", async ({ page }) => {
   const title = `Nota E2E ${Date.now()}`;
   await page.getByRole("button", { name: "+ nueva" }).click();
   await page.getByLabel("título de la nota").fill(title);
-  await page.getByPlaceholder(/escribe markdown/).fill("Contenido de prueba con un enlace a [[otras notas]].");
+  await page.getByRole("textbox", { name: "Contenido de la nota" }).fill("Contenido de prueba con un enlace a [[otras notas]].");
   await page.getByRole("button", { name: "⌘S" }).click();
 
   await page.reload();
@@ -30,7 +30,7 @@ test("crear una nota y conservarla tras recargar", async ({ page }) => {
   expect(stored).toContain(title);
 });
 
-test("crear un equipo e invitar un miembro, conservado tras recargar", async ({ page }) => {
+test("la invitación queda pendiente tras recargar y no agrega al miembro", async ({ page }) => {
   await loginDemo(page);
   await page.goto("/team");
   await page.waitForLoadState("networkidle");
@@ -50,9 +50,19 @@ test("crear un equipo e invitar un miembro, conservado tras recargar", async ({ 
   await page.getByPlaceholder("email@miembro.com").fill(email);
   await page.getByRole("button", { name: "mentor", exact: true }).click();
   await page.getByRole("button", { name: "invitar", exact: true }).click();
-  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Invitación pendiente");
+  await expect(page.getByText(email, { exact: true })).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByText(team, { exact: true }).first()).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  await expect(page.getByText(email, { exact: true })).toHaveCount(0);
+  const pending = await page.evaluate((email) => {
+    const raw = localStorage.getItem("flowstate_mock_db_v1");
+    if (!raw) return false;
+    const { db } = JSON.parse(raw);
+    const user = db.users.find((entry: { email: string }) => entry.email === email);
+    return Boolean(user && db.notifications.some((entry: { user_id: string; invitation?: { status: string } }) =>
+      entry.user_id === user.id && entry.invitation?.status === "pending"));
+  }, email);
+  expect(pending).toBe(true);
 });

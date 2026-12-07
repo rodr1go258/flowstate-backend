@@ -40,7 +40,8 @@ Refresh: POST `/auth/refresh` with `{ refresh_token }` to get new tokens.
 | GET | `/teams/{id}` | Team detail |
 | GET | `/teams/{id}/members` | Members list |
 | POST | `/teams/{id}/members` | Invite member by email |
-| POST | `/teams/{id}/join` | Join team with token |
+| GET | `/teams/{id}/join-code` | Generate a 24-hour join code as the team owner |
+| POST | `/teams/{id}/join` | Join the team with a valid code |
 
 ### Notes
 
@@ -87,6 +88,7 @@ Refresh: POST `/auth/refresh` with `{ refresh_token }` to get new tokens.
 |--------|------|-------------|
 | GET | `/notifications` | List notifications |
 | PATCH | `/notifications` | Mark as read (body: `{ ids?: string[] }`) |
+| PATCH | `/notifications/{id}/invitation` | Accept or reject a team invitation |
 
 ---
 

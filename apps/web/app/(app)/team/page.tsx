@@ -16,6 +16,13 @@ export default function TeamPage() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [members, setMembers] = useState<Record<string, MemberData[]>>({});
   const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState("");
+  const [showJoin, setShowJoin] = useState(false);
+  const [joinCode, setJoinCode] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [generatingCode, setGeneratingCode] = useState(false);
+  const [shareCode, setShareCode] = useState<{ teamId: string; token: string } | null>(null);
 
   // Create team form
   const [showCreate, setShowCreate] = useState(false);
@@ -30,14 +37,14 @@ export default function TeamPage() {
 
   useEffect(() => {
     if (!user) return;
-    client.listTeams(user.id).then(setTeams);
+    client.listTeams(user.id).then(setTeams).catch(() => setError("No se pudieron cargar los equipos."));
   }, [user]);
 
   useEffect(() => {
     for (const t of teams) {
       client.listTeamMembers(t.id).then((m) =>
         setMembers((prev) => ({ ...prev, [t.id]: m })),
-      );
+      ).catch(() => setError("No se pudieron cargar los miembros de un equipo."));
     }
   }, [teams]);
 
@@ -59,16 +66,71 @@ export default function TeamPage() {
   };
 
   const submitInvite = async () => {
-    if (!inviteTeamId || !inviteEmail.trim()) return;
+    if (!inviteTeamId || !inviteEmail.trim() || inviting) return;
     setError(null);
+    setFeedback("");
+    setInviting(true);
     try {
       await client.inviteMember(inviteTeamId, { email: inviteEmail.trim(), role: inviteRole });
-      const fresh = await client.listTeamMembers(inviteTeamId);
-      setMembers((prev) => ({ ...prev, [inviteTeamId]: fresh }));
       setInviteEmail("");
       setInviteTeamId(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "error invitando miembro");
+      setFeedback("Invitación pendiente. La persona se unirá al equipo cuando acepte desde su buzón.");
+    } catch (error) {
+      setError(error instanceof Error && (error.message === "already_member" || error.message === "API error: 409")
+        ? "Esta persona ya pertenece al equipo."
+        : "No se pudo invitar. Comprueba que el correo pertenece a una cuenta de FlowState.");
+    } finally {
+      setInviting(false);
+    }
+  };
+
+  const submitJoin = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!user || joining) return;
+    const token = joinCode.trim();
+    const parts = token.split(".");
+    if (parts.length !== 3 || parts.some((part) => !part)) {
+      setError("Pega el código completo del equipo.");
+      return;
+    }
+    setJoining(true);
+    setError(null);
+    setFeedback("");
+    try {
+      await client.joinTeam(parts[0], user.id, token);
+      setTeams(await client.listTeams(user.id));
+      setJoinCode("");
+      setShowJoin(false);
+      setFeedback("Ya tienes acceso al equipo.");
+      window.dispatchEvent(new Event("flowstate:notifications-changed"));
+    } catch {
+      setError("No se pudo usar el código. Verifica que esté completo y siga vigente.");
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const generateCode = async (teamId: string) => {
+    if (!user || generatingCode) return;
+    setGeneratingCode(true);
+    setError(null);
+    setFeedback("");
+    try {
+      const { token } = await client.getTeamJoinCode(teamId, user.id);
+      setShareCode({ teamId, token });
+    } catch {
+      setError("No se pudo generar el código del equipo.");
+    } finally {
+      setGeneratingCode(false);
+    }
+  };
+
+  const copyCode = async (token: string) => {
+    try {
+      await navigator.clipboard.writeText(token);
+      setFeedback("Código copiado.");
+    } catch {
+      setFeedback("Selecciona y copia el código del campo.");
     }
   };
 
@@ -85,7 +147,7 @@ export default function TeamPage() {
 
       <div className="p-6 space-y-5 max-w-4xl">
         {/* Header */}
-        <header className="flex items-end justify-between">
+        <header className="flex flex-wrap items-end justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-overlay1">
               <span className="dot dot-success" />
@@ -96,18 +158,38 @@ export default function TeamPage() {
             </h1>
             <p className="font-mono text-xs text-overlay1">{teams.length} equipos</p>
           </div>
-          <button
-            onClick={() => setShowCreate(!showCreate)}
-            className="rounded-lg bg-gradient-to-r from-mauve to-lavender px-3 py-1.5 text-sm font-semibold text-crust hover:opacity-90 transition-opacity"
-          >
-            + Crear
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setShowJoin(!showJoin)} aria-expanded={showJoin}
+              className="rounded-lg border border-mauve/40 px-3 py-1.5 text-sm text-mauve hover:bg-mauve/15">
+              Unirme con código
+            </button>
+            <button type="button" onClick={() => setShowCreate(!showCreate)}
+              className="rounded-lg bg-gradient-to-r from-mauve to-lavender px-3 py-1.5 text-sm font-semibold text-crust hover:opacity-90 transition-opacity">
+              + Crear
+            </button>
+          </div>
         </header>
 
         {error && (
           <div className="rounded-md border border-red/30 bg-red/10 px-3 py-2 font-mono text-xs text-red">
             {error}
           </div>
+        )}
+
+        {feedback && <p role="status" className="text-sm text-foreground">{feedback}</p>}
+        {showJoin && (
+          <form onSubmit={submitJoin} className="glass-card rounded-xl p-4">
+            <label htmlFor="join-code" className="mb-2 block text-sm font-medium text-foreground">Código del equipo</label>
+            <div className="flex flex-wrap gap-2">
+              <input id="join-code" value={joinCode} onChange={(event) => setJoinCode(event.target.value)}
+                autoComplete="off" spellCheck={false} maxLength={128}
+                className="glass-input min-w-0 flex-1 rounded-lg px-3 py-2 text-sm text-foreground" />
+              <button type="submit" disabled={joining || !joinCode.trim()}
+                className="rounded-lg bg-mauve px-3 py-2 text-sm font-semibold text-crust disabled:opacity-40">
+                {joining ? "Uniéndome…" : "Unirme"}
+              </button>
+            </div>
+          </form>
         )}
 
         {/* Create team form */}
@@ -202,7 +284,7 @@ export default function TeamPage() {
                     )}
 
                     {/* Invite toggle */}
-                    {inviteTeamId === team.id ? (
+                    {team.owner_id === user.id && (inviteTeamId === team.id ? (
                       <div className="pt-2 border-t border-white/5">
                         <div className="flex items-center gap-2 mb-2 flex-wrap">
                           <input type="email" placeholder="email@miembro.com" value={inviteEmail}
@@ -224,7 +306,7 @@ export default function TeamPage() {
                           </div>
                         </div>
                         <div className="flex gap-2">
-                          <button onClick={submitInvite} disabled={!inviteEmail.trim()}
+                          <button onClick={submitInvite} disabled={inviting || !inviteEmail.trim()}
                             className="font-mono text-[10px] px-3 py-1 rounded-md bg-mauve/15 border border-mauve/40 text-mauve hover:bg-mauve/25 disabled:opacity-40 transition-colors">
                             invitar
                           </button>
@@ -239,6 +321,26 @@ export default function TeamPage() {
                         className="font-mono text-[10px] text-overlay2 hover:text-mauve transition-colors px-2 py-1 rounded hover:bg-surface1/40">
                         + invitar miembro
                       </button>
+                    ))}
+                    {team.owner_id === user.id && (
+                      <div className="mt-2 space-y-2">
+                        <button type="button" disabled={generatingCode} onClick={() => void generateCode(team.id)}
+                          className="rounded px-2 py-1 text-xs text-mauve hover:bg-mauve/15 disabled:opacity-40">
+                          Generar código para unirse
+                        </button>
+                        {shareCode?.teamId === team.id && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input readOnly value={shareCode.token} aria-label={"Código de " + team.name}
+                              onFocus={(event) => event.currentTarget.select()}
+                              className="glass-input min-w-0 flex-1 rounded px-2 py-1 text-xs text-foreground" />
+                            <button type="button" onClick={() => void copyCode(shareCode.token)}
+                              className="rounded border border-mauve/40 px-2 py-1 text-xs text-mauve">
+                              Copiar
+                            </button>
+                            <span className="text-xs text-overlay1">Válido por 24 horas.</span>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
 

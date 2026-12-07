@@ -54,6 +54,7 @@ export default function ProgressionPage() {
   const toggleTask = async (task: TaskType) => {
     const newStatus = task.status === "done" ? "todo" : task.status === "in_progress" ? "done" : "in_progress";
     const updated = await client.updateTask(task.id, { status: newStatus });
+    if (updated.status === "done") window.dispatchEvent(new Event("flowstate:notifications-changed"));
     setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
     if (user) client.getActivityStats(user.id).then(setStats);
   };

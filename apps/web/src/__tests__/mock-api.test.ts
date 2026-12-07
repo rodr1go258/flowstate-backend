@@ -17,6 +17,7 @@ import {
   findUserByEmail,
   createTeam,
   inviteMember,
+  respondInvitation,
   listTeamMembers,
 } from "../lib/api/mock/api";
 
@@ -102,16 +103,27 @@ describe("mock tasks", () => {
 });
 
 describe("mock teams", () => {
-  it("creates a team, invites a new user and exposes member name and email", () => {
+  it("only adds a new member when the invited user accepts", () => {
     const team = createTeam("user-sofia", { name: `Equipo unidad ${stamp}` });
     const email = `invitado-${stamp}@flowstate.app`;
 
-    const member = inviteMember(team.id, { email, role: "member" });
-    expect(member.role).toBe("member");
-    expect(() => inviteMember(team.id, { email, role: "member" })).toThrow("already_member");
+    const pending = inviteMember(team.id, { email, role: "mentor" });
+    expect(pending.status).toBe("pending");
+    expect(listTeamMembers(team.id)).toHaveLength(1);
+    expect(inviteMember(team.id, { email }).id).toBe(pending.id);
+    expect(() => respondInvitation(pending.id, "user-sofia", "accepted")).toThrow("invitation_not_found");
+    respondInvitation(pending.id, pending.user_id, "rejected");
+    expect(listTeamMembers(team.id)).toHaveLength(1);
+    const member = inviteMember(team.id, { email, role: "mentor" });
+    expect(member.id).not.toBe(pending.id);
+    respondInvitation(member.id, member.user_id, "accepted");
+    respondInvitation(member.id, member.user_id, "accepted");
+    expect(listTeamMembers(team.id)).toHaveLength(2);
+    expect(() => inviteMember(team.id, { email })).toThrow("already_member");
 
     const members = listTeamMembers(team.id);
     const invited = members.find((m) => m.user_id === member.user_id);
+    expect(invited?.role).toBe("mentor");
     expect(invited?.email).toBe(email);
     expect(invited?.name).toBe(email.split("@")[0]);
     expect(members.find((m) => m.role === "owner")?.email).toBe("sofia@flowstate.app");

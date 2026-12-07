@@ -35,10 +35,14 @@ export default function NotePage() {
     return parts.map((part, i) => {
       if (part.startsWith("[[")) {
         const title = part.slice(2, -2);
-        return (
-          <span key={i} className="glass-chip px-1.5 py-0.5 rounded font-mono text-xs text-mauve mx-0.5 inline-block">
-            [[{title}]]
-          </span>
+        const targetId = links.find((link) =>
+          link.target_title.trim().toLowerCase() === title.trim().toLowerCase(),
+        )?.target_note_id;
+        const className = "glass-chip mx-0.5 inline-block rounded px-1.5 py-0.5 font-mono text-xs text-mauve";
+        return targetId ? (
+          <Link key={i} href={"/note/" + targetId} className={className + " hover:underline"}>{title.trim()}</Link>
+        ) : (
+          <span key={i} className={className}>[[{title}]]</span>
         );
       }
       return <span key={i}>{part}</span>;
@@ -86,14 +90,15 @@ export default function NotePage() {
                   enlaces a →
                 </h3>
                 <div className="space-y-1.5">
-                  {links.map((link) => (
-                    <Link
-                      key={link.id}
-                      href={`/note/${link.source_note_id === note.id && link.target_note_id ? link.target_note_id : "#"}`}
-                      className="block px-2 py-1.5 rounded font-mono text-xs text-overlay1 hover:text-mauve hover:bg-surface1/60 transition-colors"
-                    >
+                  {links.map((link) => link.target_note_id ? (
+                    <Link key={link.id} href={"/note/" + link.target_note_id}
+                      className="block rounded px-2 py-1.5 font-mono text-xs text-overlay1 transition-colors hover:bg-surface1/60 hover:text-mauve">
                       → {link.target_title}
                     </Link>
+                  ) : (
+                    <p key={link.id} className="px-2 py-1.5 font-mono text-xs text-overlay1">
+                      {link.target_title} · Sin destino
+                    </p>
                   ))}
                 </div>
               </section>

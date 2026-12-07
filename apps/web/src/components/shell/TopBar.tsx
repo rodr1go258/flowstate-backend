@@ -2,9 +2,13 @@
 
 import { useAuth } from "@/store/auth";
 import { Icon } from "@/components/Icon";
+import Link from "next/link";
+import { Bell } from "lucide-react";
+import { useNotifications } from "@/store/notifications";
 
 export function TopBar() {
   const { user, logout } = useAuth();
+  const { unreadCount } = useNotifications();
 
   return (
     <header className="h-12 shrink-0 flex items-center gap-3 px-4 glass-panel border-b border-sidebar-border">
@@ -24,6 +28,21 @@ export function TopBar() {
           <span className="ml-2 px-1 py-0.5 rounded bg-surface2 text-overlay2">⌘K</span>
         </div>
 
+        {user && (
+          <Link
+            href="/inbox"
+            aria-label={unreadCount ? "Buzón, " + unreadCount + " sin leer" : "Buzón"}
+            className="flex min-h-8 items-center gap-1.5 rounded-md px-2 text-sm text-overlay1 transition-colors hover:bg-surface1 hover:text-foreground"
+          >
+            <Bell size={16} aria-hidden="true" />
+            <span className="hidden sm:inline">Buzón</span>
+            {unreadCount > 0 && (
+              <span aria-hidden="true" className="rounded-full bg-mauve px-1.5 text-xs font-semibold text-crust">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </Link>
+        )}
         <button
           onClick={() => {
             if (confirm("¿Cerrar sesión?")) logout();

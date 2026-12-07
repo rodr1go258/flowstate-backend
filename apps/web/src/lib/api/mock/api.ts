@@ -1,4 +1,4 @@
-import { db, genId, now, todayStr, daysAgo, type InternalUser, type User, type Team, type TeamMember, type Note, type NoteLink, type Goal, type Task, type GraphData, type Notification } from "./data";
+import { db, genId, now, todayStr, daysAgo, type InternalUser, type User, type Team, type TeamMember, type Note, type NoteLink, type Goal, type Task, type GraphData, type Notification, type TeamInvitation, type InvitationDecision } from "./data";
 
 type LoginBody = { email: string; password: string };
 type RegisterBody = { email: string; password: string; name: string };
@@ -107,6 +107,13 @@ export function joinTeam(teamId: string, userId: string, _token: string): TeamMe
     joined_at: now(),
   };
   db.teamMembers.push(member);
+  for (const item of db.notifications) {
+    if (item.user_id === userId && item.invitation?.team_id === teamId && item.invitation.status === "pending") {
+      item.invitation.status = "joined_by_code";
+      item.read = true;
+    }
+  }
+  addNotification(userId, "invitation", "Te uniste a un equipo", "Ahora perteneces al equipo «" + team.name + "».");
   return member;
 }
 
@@ -290,6 +297,7 @@ export function updateTask(id: string, body: { title?: string; status?: "todo" |
     const wasDone = task.status === "done";
     task.status = body.status;
     if (body.status === "done" && !wasDone) {
+      addNotification(task.user_id, "task", "Tarea completada", task.title);
       recordActivity();
       if (task.goal_id) addProgress(task.goal_id, 1);
     }
@@ -341,23 +349,42 @@ export function createTeam(userId: string, body: { name: string; description?: s
   return team;
 }
 
-export function inviteMember(teamId: string, body: { email: string; role?: "mentor" | "member" }): TeamMember {
-  let user = db.users.find((u) => u.email === body.email);
+export function inviteMember(teamId: string, body: { email: string; role?: "mentor" | "member" }): TeamInvitation {
+  const team = getTeam(teamId);
+  if (!team) throw new Error("team_not_found");
+  let user = db.users.find((item) => item.email === body.email);
   if (!user) {
     user = { id: "user-" + genId(), email: body.email, name: body.email.split("@")[0], handle: null, avatar_url: null, role: "user", password_hash: "mockhash", verified: true, created_at: now() };
     db.users.push(user);
   }
-  const exists = db.teamMembers.find((m) => m.team_id === teamId && m.user_id === user.id);
-  if (exists) throw new Error("already_member");
-  const member: TeamMember = {
-    id: "tm-" + genId(),
-    user_id: user.id,
-    team_id: teamId,
-    role: body.role ?? "member",
-    joined_at: now(),
+  if (db.teamMembers.some((item) => item.team_id === teamId && item.user_id === user.id)) {
+    throw new Error("already_member");
+  }
+  const existing = db.notifications.find((item) =>
+    item.user_id === user.id && item.invitation?.team_id === teamId && item.invitation.status === "pending",
+  )?.invitation;
+  if (existing) return existing;
+
+  const notification = addNotification(user.id, "invitation", "Invitación a un equipo", "Te invitaron a unirte al equipo «" + team.name + "».");
+  const invitation: TeamInvitation = {
+    id: notification.id, team_id: teamId, user_id: user.id, role: body.role ?? "member", status: "pending",
   };
-  db.teamMembers.push(member);
-  return member;
+  notification.invitation = invitation;
+  return invitation;
+}
+
+export function respondInvitation(id: string, userId: string, decision: InvitationDecision): void {
+  const notification = db.notifications.find((item) => item.id === id && item.user_id === userId);
+  if (!notification?.invitation) throw new Error("invitation_not_found");
+  const invitation = notification.invitation;
+  if (invitation.status === decision) return;
+  if (invitation.status !== "pending") throw new Error("invitation_already_resolved");
+
+  if (decision === "accepted" && !db.teamMembers.some((item) => item.team_id === invitation.team_id && item.user_id === userId)) {
+    db.teamMembers.push({ id: "tm-" + genId(), user_id: userId, team_id: invitation.team_id, role: invitation.role, joined_at: now() });
+  }
+  invitation.status = decision;
+  notification.read = true;
 }
 
 export function shareNoteToTeam(noteId: string, teamId: string): Note {
@@ -383,13 +410,28 @@ export function getGraph(userId: string, teamId?: string): GraphData {
   return { nodes, edges };
 }
 
-export function listNotifications(userId: string): Notification[] {
-  return db.notifications;
+function addNotification(userId: string, type: string, title: string, body: string) {
+  const notification: Notification & { user_id: string } = {
+    id: "ntf-" + genId(), user_id: userId, type, title, body, read: false, created_at: now(),
+  };
+  db.notifications.unshift(notification);
+  return notification;
 }
 
-export function markNotificationsRead(ids?: string[]): void {
-  for (const n of db.notifications) {
-    if (!ids || ids.includes(n.id)) n.read = true;
+export function listNotifications(userId: string): Notification[] {
+  return db.notifications
+    .filter((notification) => (notification.user_id ?? "user-sofia") === userId)
+    .map(({ user_id: _owner, ...notification }) => ({
+      ...notification,
+      invitation: notification.invitation && { ...notification.invitation },
+    }));
+}
+
+export function markNotificationsRead(ids?: string[], userId = "user-sofia"): void {
+  for (const notification of db.notifications) {
+    if ((notification.user_id ?? "user-sofia") === userId && (!ids?.length || ids.includes(notification.id))) {
+      notification.read = true;
+    }
   }
 }
 

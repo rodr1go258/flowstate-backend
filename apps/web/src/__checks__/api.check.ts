@@ -77,8 +77,8 @@ const team = createTeam(userId, { name: "Test Team" });
 assert(team.name === "Test Team", "createTeam");
 assert(team.slug === "test-team", "slug generated");
 
-const member = inviteMember(team.id, { email: "sofia@flowstate.app", role: "mentor" });
-assert(member.role === "mentor", "invite sets role");
+const invitation = inviteMember(team.id, { email: "sofia@flowstate.app", role: "mentor" });
+assert(invitation.role === "mentor" && invitation.status === "pending", "invite keeps the requested role pending");
 
 const teams = listTeams(userId);
 assert(teams.length === 1, "listTeams returns team");

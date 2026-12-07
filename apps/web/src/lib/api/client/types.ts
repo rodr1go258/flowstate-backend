@@ -9,6 +9,8 @@ import type {
   Task,
   GraphData,
   Notification,
+  TeamInvitation,
+  InvitationDecision,
 } from "../mock/data";
 
 export interface AuthResponse {
@@ -43,6 +45,7 @@ export interface ApiClient {
   logout(): Promise<void>;
   refresh(refreshToken: string): Promise<{ access_token: string; refresh_token: string; expires_in: number }>;
   getUser(id: string): Promise<User | null>;
+  getTeamJoinCode(teamId: string, userId: string): Promise<{ token: string }>;
   joinTeam(teamId: string, userId: string, token: string): Promise<TeamMember>;
   addExplicitLink(noteId: string, targetTitle: string): Promise<NoteLink | null>;
 
@@ -71,12 +74,13 @@ export interface ApiClient {
   getTeam(id: string): Promise<Team | null>;
   createTeam(userId: string, body: TeamCreateBody): Promise<Team>;
   listTeamMembers(teamId: string): Promise<Array<TeamMember & { name: string; email: string }>>;
-  inviteMember(teamId: string, body: InviteBody): Promise<TeamMember>;
+  inviteMember(teamId: string, body: InviteBody): Promise<TeamInvitation>;
 
   getGraph(userId: string, teamId?: string): Promise<GraphData>;
 
+  respondInvitation(id: string, userId: string, decision: InvitationDecision): Promise<void>;
   listNotifications(userId: string): Promise<Notification[]>;
-  markNotificationsRead(ids?: string[]): Promise<void>;
+  markNotificationsRead(ids?: string[], userId?: string): Promise<void>;
 
   getActivityDates(): Promise<string[]>;
   computeStreak(): Promise<number>;

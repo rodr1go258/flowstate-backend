@@ -28,7 +28,17 @@ export const mockClient: ApiClient = {
   logout: () => run(() => api.mockLogout()),
   refresh: (t) => run(() => api.mockRefresh(t)),
   getUser: (id) => run(() => api.getUser(id)),
-  joinTeam: (t, u, tok) => run(() => api.joinTeam(t, u, tok)),
+  getTeamJoinCode: (teamId, userId) => run(() => {
+    if (api.getTeam(teamId)?.owner_id !== userId) throw new Error("forbidden");
+    return { token: [teamId, Date.now() + 86_400_000, "demo"].join(".") };
+  }),
+  joinTeam: (teamId, userId, token) => run(() => {
+    const [target, expires, signature, extra] = token.split(".");
+    if (target !== teamId || !(Number(expires) > Date.now()) || signature !== "demo" || extra !== undefined) {
+      throw new Error("invalid_team_code");
+    }
+    return api.joinTeam(teamId, userId, token);
+  }),
   addExplicitLink: (n, t) => run(() => api.addExplicitLink(n, t)),
 
   listNotes: (u, o) => run(() => api.listNotes(u, o)),
@@ -60,8 +70,9 @@ export const mockClient: ApiClient = {
 
   getGraph: (u, t) => run(() => api.getGraph(u, t)),
 
+  respondInvitation: (id, userId, decision) => run(() => api.respondInvitation(id, userId, decision)),
   listNotifications: (u) => run(() => api.listNotifications(u)),
-  markNotificationsRead: (i) => run(() => api.markNotificationsRead(i)),
+  markNotificationsRead: (ids, userId) => run(() => api.markNotificationsRead(ids, userId)),
 
   getActivityDates: () => run(() => api.getActivityDates()),
   computeStreak: () => run(() => api.computeStreak()),
